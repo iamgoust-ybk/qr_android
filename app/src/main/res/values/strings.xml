@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">IAMGOUST QR</string>
+    <string name="target_url">https://iamgoust.kr/qr</string>
+    <string name="error_title">페이지에 연결할 수 없습니다</string>
+    <string name="error_desc">네트워크 연결 상태를 확인한 뒤 다시 시도해 주세요.</string>
+    <string name="retry_button">다시 시도</string>
+</resources>

@@ -1,0 +1,4 @@
+# Ensure gradlew always uses LF line endings even when committed on Windows
+gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf

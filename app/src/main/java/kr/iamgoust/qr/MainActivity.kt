@@ -3,6 +3,7 @@ package kr.iamgoust.qr
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
+import android.content.ContentValues
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
@@ -10,15 +11,20 @@ import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Message
+import android.provider.MediaStore
+import android.util.Base64
 import android.view.View
 import android.view.WindowManager
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.PermissionRequest
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -30,16 +36,24 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import java.io.File
+import java.io.FileOutputStream
 
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        private const val LOCAL_FALLBACK_URL = "file:///android_asset/web/index.html"
+    }
 
     private lateinit var webView: WebView
     private lateinit var progressBar: ProgressBar
     private lateinit var errorContainer: LinearLayout
     private lateinit var btnRetry: Button
+    private lateinit var btnOffline: Button
 
     private var fileUploadCallback: ValueCallback<Array<Uri>>? = null
     private var pendingWebPermissionRequest: PermissionRequest? = null
@@ -84,6 +98,7 @@ class MainActivity : AppCompatActivity() {
         progressBar = findViewById(R.id.progressBar)
         errorContainer = findViewById(R.id.errorContainer)
         btnRetry = findViewById(R.id.btnRetry)
+        btnOffline = findViewById(R.id.btnOffline)
 
         setupWebView()
         setupBackNavigation()
@@ -92,8 +107,14 @@ class MainActivity : AppCompatActivity() {
             hasMainFrameError = false
             errorContainer.visibility = View.GONE
             progressBar.visibility = View.VISIBLE
-            val currentUrl = webView.url?.takeIf { it.startsWith("http") } ?: targetUrl
-            webView.loadUrl(currentUrl)
+            webView.loadUrl(targetUrl)
+        }
+
+        btnOffline.setOnClickListener {
+            hasMainFrameError = false
+            errorContainer.visibility = View.GONE
+            progressBar.visibility = View.VISIBLE
+            webView.loadUrl(LOCAL_FALLBACK_URL)
         }
 
         if (savedInstanceState == null) {
@@ -129,6 +150,8 @@ class MainActivity : AppCompatActivity() {
             allowContentAccess = true
         }
 
+        webView.addJavascriptInterface(AndroidQrBridge(), "AndroidQR")
+
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(
                 view: WebView,
@@ -137,7 +160,7 @@ class MainActivity : AppCompatActivity() {
                 val uri = request.url ?: return false
                 val scheme = uri.scheme?.lowercase() ?: return false
 
-                if (scheme == "http" || scheme == "https") {
+                if (scheme == "http" || scheme == "https" || scheme == "file") {
                     return false
                 }
 
@@ -156,6 +179,18 @@ class MainActivity : AppCompatActivity() {
                 CookieManager.getInstance().flush()
                 if (!hasMainFrameError) {
                     errorContainer.visibility = View.GONE
+                }
+            }
+
+            override fun onReceivedHttpError(
+                view: WebView?,
+                request: WebResourceRequest?,
+                errorResponse: WebResourceResponse?
+            ) {
+                super.onReceivedHttpError(view, request, errorResponse)
+                // GitHub Pages가 아직 활성화되기 전(404)이면 내장 QR 생성 페이지를 자동으로 띄움
+                if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 200) >= 400) {
+                    view?.loadUrl(LOCAL_FALLBACK_URL)
                 }
             }
 
@@ -208,7 +243,7 @@ class MainActivity : AppCompatActivity() {
                         }
                     fileChooserLauncher.launch(intent)
                     true
-                } catch (e: ActivityNotFoundException) {
+                } catch (_: ActivityNotFoundException) {
                     fileUploadCallback = null
                     false
                 }
@@ -241,6 +276,96 @@ class MainActivity : AppCompatActivity() {
                 resultMsg.sendToTarget()
                 return true
             }
+        }
+    }
+
+    inner class AndroidQrBridge {
+        @JavascriptInterface
+        fun savePng(dataUrl: String, fileName: String) {
+            val bytes = decodePngDataUrl(dataUrl) ?: return
+            val safeName = fileName.ifBlank { "qrcode_${System.currentTimeMillis()}.png" }
+
+            runOnUiThread {
+                try {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val values = ContentValues().apply {
+                            put(MediaStore.Images.Media.DISPLAY_NAME, safeName)
+                            put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+                            put(
+                                MediaStore.Images.Media.RELATIVE_PATH,
+                                Environment.DIRECTORY_PICTURES + "/IAMGOUST_QR"
+                            )
+                            put(MediaStore.Images.Media.IS_PENDING, 1)
+                        }
+                        val resolver = contentResolver
+                        val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+                        if (uri != null) {
+                            resolver.openOutputStream(uri)?.use { out -> out.write(bytes) }
+                            values.clear()
+                            values.put(MediaStore.Images.Media.IS_PENDING, 0)
+                            resolver.update(uri, values, null, null)
+                            Toast.makeText(
+                                this@MainActivity,
+                                "갤러리(Pictures/IAMGOUST_QR)에 저장되었습니다!",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    } else {
+                        sharePngInternal(bytes, safeName, "")
+                    }
+                } catch (_: Exception) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "이미지 저장에 실패했습니다.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun sharePng(dataUrl: String, fileName: String, targetText: String) {
+            val bytes = decodePngDataUrl(dataUrl) ?: return
+            val safeName = fileName.ifBlank { "qrcode_${System.currentTimeMillis()}.png" }
+            runOnUiThread {
+                sharePngInternal(bytes, safeName, targetText)
+            }
+        }
+    }
+
+    private fun decodePngDataUrl(dataUrl: String): ByteArray? {
+        return try {
+            val base64Part = dataUrl.substringAfter("base64,", "")
+            if (base64Part.isEmpty()) null else Base64.decode(base64Part, Base64.DEFAULT)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun sharePngInternal(bytes: ByteArray, fileName: String, targetText: String) {
+        try {
+            val dir = File(cacheDir, "shared_qr")
+            if (!dir.exists()) dir.mkdirs()
+            val file = File(dir, fileName)
+            FileOutputStream(file).use { it.write(bytes) }
+
+            val contentUri = FileProvider.getUriForFile(
+                this,
+                "$packageName.fileprovider",
+                file
+            )
+
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
+                putExtra(Intent.EXTRA_STREAM, contentUri)
+                if (targetText.isNotBlank()) {
+                    putExtra(Intent.EXTRA_TEXT, targetText)
+                }
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(shareIntent, "QR 코드 공유"))
+        } catch (_: Exception) {
+            Toast.makeText(this, "공유 창을 열 수 없습니다.", Toast.LENGTH_SHORT).show()
         }
     }
 

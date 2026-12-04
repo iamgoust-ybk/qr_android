@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0F172A" />
+  <title>IAMGOUST QR 생성기</title>
+  <style>
+    :root {
+      --bg: #0F172A;
+      --card: #1E293B;
+      --card-border: rgba(148, 163, 184, 0.14);
+      --input-bg: #0B1221;
+      --cyan: #22D3EE;
+      --emerald: #34D399;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --danger: #F87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      background: radial-gradient(circle at 50% 0%, #172554 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    }
+
+    .container {
+      max-width: 520px;
+      margin: 0 auto;
+      padding: calc(28px + env(safe-area-inset-top, 0px)) 18px calc(36px + env(safe-area-inset-bottom, 0px));
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+
+    .brand-badge {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(34, 211, 238, 0.18), rgba(52, 211, 153, 0.18));
+      border: 1px solid rgba(34, 211, 238, 0.38);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: 0 0 20px rgba(34, 211, 238, 0.18);
+    }
+
+    .brand-badge svg {
+      width: 24px;
+      height: 24px;
+      stroke: var(--cyan);
+    }
+
+    .header-text h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 800;
+      letter-spacing: -0.3px;
+      background: linear-gradient(90deg, #F8FAFC, #A5F3FC);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .header-text p {
+      margin: 3px 0 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .card {
+      background: rgba(30, 41, 59, 0.85);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--card-border);
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 12px 32px rgba(2, 6, 23, 0.4);
+    }
+
+    .label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .label-row label {
+      font-size: 13px;
+      font-weight: 700;
+      color: #CBD5E1;
+    }
+
+    .mini-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .chip-btn {
+      background: rgba(148, 163, 184, 0.12);
+      color: #CBD5E1;
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chip-btn:active {
+      transform: scale(0.96);
+      background: rgba(34, 211, 238, 0.2);
+      border-color: var(--cyan);
+      color: #fff;
+    }
+
+    .input-wrap {
+      position: relative;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 76px;
+      resize: vertical;
+      background: var(--input-bg);
+      color: var(--text);
+      border: 1.5px solid rgba(148, 163, 184, 0.22);
+      border-radius: 14px;
+      padding: 13px 14px;
+      font-size: 15px;
+      line-height: 1.45;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    textarea:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.15);
+    }
+
+    textarea::placeholder {
+      color: #64748B;
+    }
+
+    .quick-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .primary-btn {
+      width: 100%;
+      margin-top: 14px;
+      height: 48px;
+      border: none;
+      border-radius: 14px;
+      background: linear-gradient(135deg, var(--cyan), var(--emerald));
+      color: #061325;
+      font-size: 15px;
+      font-weight: 800;
+      cursor: pointer;
+      box-shadow: 0 6px 20px rgba(34, 211, 238, 0.28);
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+
+    .primary-btn:active {
+      transform: scale(0.985);
+      opacity: 0.92;
+    }
+
+    .qr-preview-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 8px 0 4px;
+    }
+
+    .canvas-frame {
+      background: #FFFFFF;
+      padding: 16px;
+      border-radius: 22px;
+      box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+    }
+
+    #qrCanvas {
+      width: 230px;
+      height: 230px;
+      max-width: 68vw;
+      max-height: 68vw;
+      display: block;
+      border-radius: 8px;
+    }
+
+    .target-preview {
+      margin-top: 12px;
+      font-size: 12.5px;
+      color: var(--muted);
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      padding: 0 8px;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width: 100%;
+      margin-top: 16px;
+    }
+
+    .option-group label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+
+    .color-dots {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      height: 38px;
+      background: var(--input-bg);
+      padding: 0 10px;
+      border-radius: 11px;
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+
+    .color-dot {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.25);
+      cursor: pointer;
+      transition: transform 0.15s ease, border-color 0.15s ease;
+    }
+
+    .color-dot.active {
+      transform: scale(1.18);
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 2px rgba(34, 211, 238, 0.35);
+    }
+
+    select {
+      width: 100%;
+      height: 38px;
+      background: var(--input-bg);
+      color: var(--text);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      border-radius: 11px;
+      padding: 0 10px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+
+    .action-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width: 100%;
+      margin-top: 16px;
+    }
+
+    .secondary-btn {
+      height: 46px;
+      border-radius: 13px;
+      border: 1px solid rgba(34, 211, 238, 0.35);
+      background: rgba(34, 211, 238, 0.1);
+      color: #E0F2FE;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: all 0.15s ease;
+    }
+
+    .secondary-btn.share {
+      border-color: rgba(52, 211, 153, 0.35);
+      background: rgba(52, 211, 153, 0.1);
+      color: #D1FAE5;
+    }
+
+    .secondary-btn:active {
+      transform: scale(0.97);
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--input-bg);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      border-radius: 12px;
+      padding: 10px 12px;
+      cursor: pointer;
+    }
+
+    .history-item span {
+      font-size: 13px;
+      color: #E2E8F0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      flex: 1;
+    }
+
+    .history-del {
+      background: transparent;
+      border: none;
+      color: #64748B;
+      font-size: 15px;
+      padding: 2px 6px;
+      cursor: pointer;
+    }
+
+    .empty-history {
+      font-size: 13px;
+      color: #64748B;
+      text-align: center;
+      padding: 10px 0 4px;
+    }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: calc(26px + env(safe-area-inset-bottom, 0px));
+      transform: translateX(-50%) translateY(20px);
+      background: rgba(15, 23, 42, 0.95);
+      border: 1px solid rgba(34, 211, 238, 0.45);
+      color: #F8FAFC;
+      padding: 11px 18px;
+      border-radius: 999px;
+      font-size: 13.5px;
+      font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.5);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      z-index: 1000;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="header">
+      <div class="brand-badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+          <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+          <path d="M14 14h3v3h-3zM20 14v3M14 20h3M20 20h.01"></path>
+        </svg>
+      </div>
+      <div class="header-text">
+        <h1>QR 코드 생성기</h1>
+        <p>웹사이트 주소나 텍스트를 즉시 QR 코드로 변환하세요</p>
+      </div>
+    </header>
+
+    <section class="card">
+      <div class="label-row">
+        <label for="qrInput">웹페이지 주소(URL) 또는 텍스트</label>
+        <div class="mini-actions">
+          <button type="button" class="chip-btn" id="btnPaste">붙여넣기</button>
+          <button type="button" class="chip-btn" id="btnClear">지우기</button>
+        </div>
+      </div>
+
+      <div class="input-wrap">
+        <textarea id="qrInput" placeholder="예: https://www.naver.com 또는 원하는 문구 입력">https://github.com/iamgoust-ybk/qr_android</textarea>
+      </div>
+
+      <div class="quick-chips">
+        <button type="button" class="chip-btn" data-insert="https://">https://</button>
+        <button type="button" class="chip-btn" data-insert="www.">www.</button>
+        <button type="button" class="chip-btn" data-insert=".com">.com</button>
+        <button type="button" class="chip-btn" data-insert=".kr">.kr</button>
+      </div>
+
+      <button type="button" class="primary-btn" id="btnGenerate">QR 코드 만들기</button>
+    </section>
+
+    <section class="card">
+      <div class="qr-preview-box">
+        <div class="canvas-frame">
+          <canvas id="qrCanvas" width="1024" height="1024"></canvas>
+        </div>
+        <div class="target-preview" id="targetPreview">https://github.com/iamgoust-ybk/qr_android</div>
+
+        <div class="options-grid">
+          <div class="option-group">
+            <label>QR 색상</label>
+            <div class="color-dots" id="colorPicker">
+              <div class="color-dot active" data-color="#0F172A" style="background:#0F172A;" title="다크 네이비"></div>
+              <div class="color-dot" data-color="#000000" style="background:#000000;" title="블랙"></div>
+              <div class="color-dot" data-color="#0369A1" style="background:#0369A1;" title="오션 블루"></div>
+              <div class="color-dot" data-color="#047857" style="background:#047857;" title="에메랄드"></div>
+            </div>
+          </div>
+
+          <div class="option-group">
+            <label for="styleSelect">모양 스타일</label>
+            <select id="styleSelect">
+              <option value="rounded" selected>부드러운 라운드</option>
+              <option value="square">클래식 정사각형</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button type="button" class="secondary-btn" id="btnSave">
+            <span>이미지 저장</span>
+          </button>
+          <button type="button" class="secondary-btn share" id="btnShare">
+            <span>공유하기</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="label-row">
+        <label>최근 생성 기록</label>
+        <button type="button" class="chip-btn" id="btnClearHistory">전체 삭제</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="./qrcode.js"></script>
+  <script>
+    (function () {
+      if (window.qrcode && qrcode.stringToBytesFuncs && qrcode.stringToBytesFuncs['UTF-8']) {
+        qrcode.stringToBytes = qrcode.stringToBytesFuncs['UTF-8'];
+      }
+
+      const input = document.getElementById('qrInput');
+      const canvas = document.getElementById('qrCanvas');
+      const ctx = canvas.getContext('2d');
+      const previewText = document.getElementById('targetPreview');
+      const styleSelect = document.getElementById('styleSelect');
+      const colorPicker = document.getElementById('colorPicker');
+      const historyList = document.getElementById('historyList');
+      const toastEl = document.getElementById('toast');
+
+      const HISTORY_KEY = 'iamgoust_qr_history_v1';
+      let currentColor = '#0F172A';
+      let toastTimer = null;
+
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+      }
+
+      function normalizeInput(raw) {
+        const trimmed = raw.trim();
+        if (!trimmed) return '';
+        // 자동으로 도메인 형태(예: naver.com)면 https:// 보정하지 않고 사용자가 입력한 값을 존중하되,
+        // 공백 없는 전형적인 도메인일 때는 그대로도 스캔 잘 됨
+        return trimmed;
+      }
+
+      function drawRoundedRect(context, x, y, w, h, r) {
+        context.beginPath();
+        context.moveTo(x + r, y);
+        context.arcTo(x + w, y, x + w, y + h, r);
+        context.arcTo(x + w, y + h, x, y + h, r);
+        context.arcTo(x, y + h, x, y, r);
+        context.arcTo(x, y, x + w, y, r);
+        context.closePath();
+        context.fill();
+      }
+
+      function renderQR(rawText) {
+        const text = normalizeInput(rawText) || 'https://iamgoust-ybk.github.io/qr_android/';
+        previewText.textContent = text;
+
+        try {
+          const qr = qrcode(0, 'M');
+          qr.addData(text, 'Byte');
+          qr.make();
+
+          const count = qr.getModuleCount();
+          const size = 1024;
+          const quietZone = 4;
+          const totalModules = count + quietZone * 2;
+          const cellSize = size / totalModules;
+          const isRounded = styleSelect.value === 'rounded';
+
+          canvas.width = size;
+          canvas.height = size;
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, size, size);
+
+          ctx.fillStyle = currentColor;
+
+          for (let row = 0; row < count; row++) {
+            for (let col = 0; col < count; col++) {
+              if (qr.isDark(row, col)) {
+                const x = (col + quietZone) * cellSize;
+                const y = (row + quietZone) * cellSize;
+                if (isRounded) {
+                  drawRoundedRect(ctx, x + cellSize * 0.04, y + cellSize * 0.04, cellSize * 0.92, cellSize * 0.92, cellSize * 0.28);
+                } else {
+                  ctx.fillRect(Math.floor(x), Math.floor(y), Math.ceil(cellSize), Math.ceil(cellSize));
+                }
+              }
+            }
+          }
+          return true;
+        } catch (err) {
+          showToast('입력 길이가 너무 깁니다. 조금 줄여주세요.');
+          return false;
+        }
+      }
+
+      function getHistory() {
+        try {
+          return JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+        } catch (_) {
+          return [];
+        }
+      }
+
+      function saveHistory(text) {
+        const clean = normalizeInput(text);
+        if (!clean) return;
+        let list = getHistory().filter(item => item !== clean);
+        list.unshift(clean);
+        if (list.length > 8) list = list.slice(0, 8);
+        try {
+          localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+        } catch (_) {}
+        renderHistory();
+      }
+
+      function renderHistory() {
+        const list = getHistory();
+        historyList.innerHTML = '';
+        if (list.length === 0) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-history';
+          empty.textContent = '아직 저장된 생성 기록이 없습니다.';
+          historyList.appendChild(empty);
+          return;
+        }
+
+        list.forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = 'history-item';
+
+          const span = document.createElement('span');
+          span.textContent = item;
+          row.addEventListener('click', () => {
+            input.value = item;
+            renderQR(item);
+            showToast('선택한 주소로 QR을 불러왔습니다.');
+          });
+
+          const delBtn = document.createElement('button');
+          delBtn.className = 'history-del';
+          delBtn.textContent = '✕';
+          delBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const next = getHistory().filter((_, i) => i !== idx);
+            localStorage.setItem(HISTORY_KEY, JSON.stringify(next));
+            renderHistory();
+          });
+
+          row.appendChild(span);
+          row.appendChild(delBtn);
+          historyList.appendChild(row);
+        });
+      }
+
+      input.addEventListener('input', () => {
+        renderQR(input.value);
+      });
+
+      document.getElementById('btnGenerate').addEventListener('click', () => {
+        if (!input.value.trim()) {
+          showToast('주소나 텍스트를 입력해 주세요.');
+          input.focus();
+          return;
+        }
+        if (renderQR(input.value)) {
+          saveHistory(input.value);
+          showToast('QR 코드가 생성되었습니다!');
+        }
+      });
+
+      document.getElementById('btnClear').addEventListener('click', () => {
+        input.value = '';
+        input.focus();
+      });
+
+      document.getElementById('btnPaste').addEventListener('click', async () => {
+        try {
+          const clip = await navigator.clipboard.readText();
+          if (clip) {
+            input.value = clip;
+            renderQR(clip);
+            saveHistory(clip);
+            showToast('클립보드 내용을 붙여넣었습니다.');
+          } else {
+            showToast('클립보드가 비어 있습니다.');
+          }
+        } catch (_) {
+          input.focus();
+          showToast('입력창을 길게 눌러 붙여넣기 해주세요.');
+        }
+      });
+
+      document.querySelectorAll('[data-insert]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const token = btn.getAttribute('data-insert');
+          if (token === 'https://' && !input.value.startsWith('http')) {
+            input.value = token + input.value;
+          } else {
+            input.value += token;
+          }
+          input.focus();
+          renderQR(input.value);
+        });
+      });
+
+      colorPicker.querySelectorAll('.color-dot').forEach(dot => {
+        dot.addEventListener('click', () => {
+          colorPicker.querySelectorAll('.color-dot').forEach(d => d.classList.remove('active'));
+          dot.classList.add('active');
+          currentColor = dot.getAttribute('data-color');
+          renderQR(input.value);
+        });
+      });
+
+      styleSelect.addEventListener('change', () => {
+        renderQR(input.value);
+      });
+
+      document.getElementById('btnClearHistory').addEventListener('click', () => {
+        localStorage.removeItem(HISTORY_KEY);
+        renderHistory();
+        showToast('기록을 모두 삭제했습니다.');
+      });
+
+      document.getElementById('btnSave').addEventListener('click', () => {
+        const dataUrl = canvas.toDataURL('image/png');
+        const fileName = 'qrcode_' + Date.now() + '.png';
+
+        if (window.AndroidQR && typeof window.AndroidQR.savePng === 'function') {
+          window.AndroidQR.savePng(dataUrl, fileName);
+          return;
+        }
+
+        const link = document.createElement('a');
+        link.download = fileName;
+        link.href = dataUrl;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        showToast('QR 이미지가 다운로드되었습니다.');
+      });
+
+      document.getElementById('btnShare').addEventListener('click', async () => {
+        const dataUrl = canvas.toDataURL('image/png');
+        const fileName = 'qrcode_' + Date.now() + '.png';
+        const target = normalizeInput(input.value) || 'https://iamgoust-ybk.github.io/qr_android/';
+
+        if (window.AndroidQR && typeof window.AndroidQR.sharePng === 'function') {
+          window.AndroidQR.sharePng(dataUrl, fileName, target);
+          return;
+        }
+
+        try {
+          const res = await fetch(dataUrl);
+          const blob = await res.blob();
+          const file = new File([blob], fileName, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({
+              title: 'QR 코드',
+              text: target,
+              files: [file]
+            });
+            return;
+          }
+        } catch (_) {}
+
+        try {
+          await navigator.clipboard.writeText(target);
+          showToast('주소가 클립보드에 복사되었습니다.');
+        } catch (_) {
+          showToast('이미지 저장 버튼을 이용해 공유해 보세요.');
+        }
+      });
+
+      renderQR(input.value);
+      renderHistory();
+    })();
+  </script>
+</body>
+</html>
